@@ -328,6 +328,8 @@ const submarineDurationInput = document.getElementById("submarine-duration");
 const submarineLootGoldInput = document.getElementById("submarine-loot-gold");
 const submarineLootMaterialInput = document.getElementById("submarine-loot-material");
 const submarineToast = document.getElementById("submarine-toast");
+const submarineBatchFourInput = document.getElementById("submarine-batch-four");
+const SUBMARINE_BATCH_SIZE = 4;
 
 [submarineLootGoldInput, submarineLootMaterialInput].forEach((input) => {
   input.addEventListener("change", () => {
@@ -337,7 +339,8 @@ const submarineToast = document.getElementById("submarine-toast");
 
 let submarineToastTimer = null;
 
-function showSubmarineToast() {
+function showSubmarineToast(count = 1) {
+  submarineToast.textContent = count > 1 ? `✓ 已新增 ${count} 艘` : "✓ 已新增";
   if (submarineToastTimer) clearTimeout(submarineToastTimer);
   submarineToast.classList.add("is-visible");
   submarineToastTimer = setTimeout(() => {
@@ -686,24 +689,25 @@ openAddSubmarineBtn.addEventListener("click", () => {
   submarineDurationInput.focus();
 });
 
-// Loot selection only persists while the dialog stays open across
-// consecutive additions; once fully closed it resets to the default.
-function resetSubmarineLootChoice() {
+// Loot selection and the "add four" checkbox only persist while the dialog
+// stays open across consecutive additions; once fully closed they reset.
+function resetSubmarineDialogChoices() {
   submarineLootGoldInput.checked = true;
   submarineLootMaterialInput.checked = false;
+  submarineBatchFourInput.checked = false;
 }
 
 closeSubmarineDialogBtn.addEventListener("click", () => {
   submarineDialog.close();
-  resetSubmarineLootChoice();
+  resetSubmarineDialogChoices();
 });
 
 submarineDialog.addEventListener("click", (e) => {
-  if (e.target === submarineDialog) resetSubmarineLootChoice();
+  if (e.target === submarineDialog) resetSubmarineDialogChoices();
 });
 
-submarineDialog.addEventListener("close", resetSubmarineLootChoice);
-submarineDialog.addEventListener("cancel", resetSubmarineLootChoice);
+submarineDialog.addEventListener("close", resetSubmarineDialogChoices);
+submarineDialog.addEventListener("cancel", resetSubmarineDialogChoices);
 
 submarineForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -717,21 +721,24 @@ submarineForm.addEventListener("submit", (e) => {
 
   const loot = submarineLootGoldInput.checked ? "gold" : submarineLootMaterialInput.checked ? "material" : null;
 
+  const addCount = submarineBatchFourInput.checked ? SUBMARINE_BATCH_SIZE : 1;
   const submarines = loadSubmarines();
   const departedAt = Date.now();
-  submarines.push({
-    id: crypto.randomUUID(),
-    categoryId: selectedCategoryId,
-    departedAt,
-    returnAt: departedAt + ms,
-    loot,
-  });
+  for (let i = 0; i < addCount; i++) {
+    submarines.push({
+      id: crypto.randomUUID(),
+      categoryId: selectedCategoryId,
+      departedAt,
+      returnAt: departedAt + ms,
+      loot,
+    });
+  }
   saveSubmarines(submarines);
 
   submarineDurationInput.value = "";
   renderSubmarines();
   submarineDurationInput.focus();
-  showSubmarineToast();
+  showSubmarineToast(addCount);
 });
 
 submarineListEl.addEventListener("click", (e) => {
