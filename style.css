@@ -657,12 +657,14 @@ dialog {
   gap: 10px;
 }
 
-.submarine-card.is-gold {
-  background: linear-gradient(135deg, rgba(255, 200, 40, 0.5), rgba(255, 200, 40, 0.28)), #1a1d29;
-}
-
 .submarine-card.is-arrived {
   border-color: #2d5a3f;
+}
+
+/* 撈金 boats keep a gold border even after arriving */
+.submarine-card.is-gold,
+.submarine-card.is-gold.is-arrived {
+  border-color: #e0b84a;
 }
 
 .submarine-card-header {
