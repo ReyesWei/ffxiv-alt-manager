@@ -509,6 +509,15 @@ function arrivedSubmarinesInSelectedCategory() {
   return loadSubmarines().filter((s) => s.categoryId === selectedCategoryId && s.returnAt <= now);
 }
 
+// Keep the clear button exactly as wide as one boat card.
+function syncClearBtnWidth() {
+  const card = submarineListEl.querySelector(".submarine-card");
+  if (card) clearArrivedBtn.style.width = `${card.getBoundingClientRect().width}px`;
+  else clearArrivedBtn.style.width = "";
+}
+
+new ResizeObserver(syncClearBtnWidth).observe(submarineListEl);
+
 function updateClearArrivedBtn() {
   const count = arrivedSubmarinesInSelectedCategory().length;
   clearArrivedBtn.disabled = count === 0;
@@ -573,6 +582,7 @@ function renderSubmarines() {
     submarineListEl.appendChild(li);
   }
 
+  syncClearBtnWidth();
   tickCountdowns();
 }
 

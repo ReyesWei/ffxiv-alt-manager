@@ -647,17 +647,17 @@ dialog {
   gap: 14px;
 }
 
-/* Same column grid as .submarine-list so the button is exactly one card wide */
+/* Centered; JS sets the button width to match one card (see syncClearBtnWidth) */
 .clear-arrived-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-  margin-top: 32px;
+  display: flex;
+  justify-content: center;
+  margin-top: 64px;
 }
 
 .btn-clear-arrived {
   display: block;
-  width: 100%;
+  width: 280px;
+  max-width: 100%;
   min-height: 44px;
   border-radius: 12px;
   border: 1px solid #5a2a2a;
