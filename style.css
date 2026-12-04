@@ -661,13 +661,6 @@ dialog {
   border-color: #2d5a3f;
 }
 
-/* 撈金 boats: the lower part of the card (times + countdown/footer) has a
-   gold background; anchored from the bottom so it splits between the
-   progress bar and the times row. */
-.submarine-card.is-gold {
-  background: linear-gradient(to top, rgba(255, 200, 40, 0.42) 96px, transparent 96px), #1a1d29;
-}
-
 .submarine-card-header {
   display: flex;
   justify-content: space-between;
@@ -778,8 +771,15 @@ dialog {
   align-items: center;
 }
 
+.gold-bar-icon {
+  width: 36px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
 .footer-btn-group {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
