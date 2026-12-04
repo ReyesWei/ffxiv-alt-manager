@@ -602,6 +602,18 @@ dialog {
   color: #fff;
 }
 
+.category-pill.is-gold {
+  background: rgba(224, 184, 74, 0.22);
+  border-color: rgba(224, 184, 74, 0.6);
+  color: #f3d98a;
+}
+
+.category-pill.is-gold.is-active {
+  background: #d4a72c;
+  border-color: #d4a72c;
+  color: #2a2008;
+}
+
 .category-pill.is-add {
   border-style: dashed;
   border-color: #3a3f55;
@@ -655,6 +667,11 @@ dialog {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.submarine-card.is-gold {
+  background: linear-gradient(135deg, rgba(224, 184, 74, 0.26), rgba(224, 184, 74, 0.1)), #1a1d29;
+  border-color: rgba(224, 184, 74, 0.55);
 }
 
 .submarine-card.is-arrived {

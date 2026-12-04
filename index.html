@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FFXIV 多帳號管理小工具</title>
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 <div id="auth-gate" class="auth-gate">
@@ -215,6 +215,13 @@
     <div class="field">
       <label for="category-name">角色名稱</label>
       <input type="text" id="category-name" placeholder="例如：小號A" required>
+    </div>
+
+    <div class="field checkbox-field">
+      <label class="checkbox-label">
+        <input type="checkbox" id="category-gold-farm">
+        85等開始撈金
+      </label>
     </div>
 
     <button type="submit" class="btn-primary" id="category-submit-btn">新增分類</button>
@@ -477,6 +484,6 @@
   </div>
 </dialog>
 
-<script src="script.js?v=47"></script>
+<script src="script.js?v=48"></script>
 </body>
 </html>

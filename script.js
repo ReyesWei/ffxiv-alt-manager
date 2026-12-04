@@ -318,6 +318,7 @@ const categoryForm = document.getElementById("category-form");
 const categoryNameInput = document.getElementById("category-name");
 const categoryDialogTitle = document.getElementById("category-dialog-title");
 const categorySubmitBtn = document.getElementById("category-submit-btn");
+const categoryGoldFarmInput = document.getElementById("category-gold-farm");
 let editingCategoryId = null;
 const closeCategoryDialogBtn = document.getElementById("close-category-dialog");
 const categoryPillsEl = document.getElementById("category-pills");
@@ -454,6 +455,10 @@ function formatRemaining(ms) {
   return label;
 }
 
+function categoryById(id) {
+  return loadCategories().find((c) => c.id === id);
+}
+
 function renderCategoryPills() {
   const categories = loadCategories();
   categoryPillsEl.innerHTML = "";
@@ -468,7 +473,7 @@ function renderCategoryPills() {
   for (const cat of categories) {
     const pill = document.createElement("button");
     pill.type = "button";
-    pill.className = `category-pill ${cat.id === selectedCategoryId ? "is-active" : ""}`.trim();
+    pill.className = `category-pill ${cat.id === selectedCategoryId ? "is-active" : ""} ${cat.goldFarm ? "is-gold" : ""}`.trim();
     pill.dataset.id = cat.id;
     pill.innerHTML = `<span>${escapeHtml(cat.name)}</span><span class="edit-category" data-edit-id="${cat.id}" title="編輯名稱">✎</span><span class="remove-category" data-remove-id="${cat.id}">✕</span>`;
     categoryPillsEl.appendChild(pill);
@@ -513,7 +518,7 @@ function renderSubmarines() {
     const index = countByCategory[sub.categoryId];
 
     const li = document.createElement("li");
-    li.className = "submarine-card";
+    li.className = `submarine-card ${categoryById(sub.categoryId)?.goldFarm ? "is-gold" : ""}`.trim();
     li.dataset.id = sub.id;
     li.dataset.categoryId = sub.categoryId;
     li.innerHTML = `
@@ -623,10 +628,13 @@ categoryForm.addEventListener("submit", (e) => {
   const categories = loadCategories();
   if (editingCategoryId) {
     const target = categories.find((c) => c.id === editingCategoryId);
-    if (target) target.name = name;
+    if (target) {
+      target.name = name;
+      target.goldFarm = categoryGoldFarmInput.checked;
+    }
     saveCategories(categories);
   } else {
-    const newCategory = { id: crypto.randomUUID(), name };
+    const newCategory = { id: crypto.randomUUID(), name, goldFarm: categoryGoldFarmInput.checked };
     categories.push(newCategory);
     saveCategories(categories);
     selectedCategoryId = newCategory.id;
@@ -658,6 +666,7 @@ categoryPillsEl.addEventListener("click", (e) => {
     categoryDialogTitle.textContent = "編輯分類";
     categorySubmitBtn.textContent = "儲存";
     categoryNameInput.value = cat.name;
+    categoryGoldFarmInput.checked = !!cat.goldFarm;
     categoryDialog.showModal();
     categoryNameInput.focus();
     return;
@@ -685,6 +694,7 @@ categoryPillsEl.addEventListener("click", (e) => {
 openAddSubmarineBtn.addEventListener("click", () => {
   if (selectedCategoryId === ALL_CATEGORIES) return;
   submarineDurationInput.value = "";
+  submarineBatchFourInput.checked = !!categoryById(selectedCategoryId)?.goldFarm;
   submarineDialog.showModal();
   submarineDurationInput.focus();
 });
