@@ -332,7 +332,7 @@ const submarineLootMaterialInput = document.getElementById("submarine-loot-mater
 const submarineToast = document.getElementById("submarine-toast");
 const submarineBatchFourInput = document.getElementById("submarine-batch-four");
 const SUBMARINE_BATCH_SIZE = 4;
-const GOLD_BAR_SVG = `<svg class="gold-bar-icon" viewBox="0 0 36 24" role="img" aria-label="撈金" xmlns="http://www.w3.org/2000/svg"><title>撈金</title><path d="M9 3h18l8 17H1z" fill="#f5c542" stroke="#8a6410" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 3h18l-3 6H12z" fill="#ffe68a"/><path d="M12 9h12l3 11H9z" fill="#e0a82a"/><path d="M13.5 11.5l3-.8" stroke="#fff6cc" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+const GOLD_BAR_SVG = `<svg class="gold-bar-icon" viewBox="0 0 40 26" role="img" aria-label="撈金" xmlns="http://www.w3.org/2000/svg"><title>撈金</title><g stroke="#7a5608" stroke-width="1.2" stroke-linejoin="round"><path d="M11 3h26l-7 8H4z" fill="#ffe68a"/><path d="M4 11h26v12H4z" fill="#f5c542"/><path d="M30 11l7-8v12l-7 8z" fill="#c98f17"/></g><path d="M7 14l8-.1" stroke="#fff6cc" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 
 [submarineLootLevelInput, submarineLootGoldInput, submarineLootMaterialInput].forEach((input) => {
   input.addEventListener("change", () => {
