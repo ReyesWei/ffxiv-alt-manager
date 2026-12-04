@@ -658,7 +658,7 @@ dialog {
 }
 
 .submarine-card.is-gold {
-  border-color: #e0b84a;
+  background: linear-gradient(135deg, rgba(255, 200, 40, 0.5), rgba(255, 200, 40, 0.28)), #1a1d29;
 }
 
 .submarine-card.is-arrived {
