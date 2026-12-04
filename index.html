@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FFXIV 多帳號管理小工具</title>
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
 <div id="auth-gate" class="auth-gate">
@@ -220,7 +220,7 @@
     <div class="field checkbox-field">
       <label class="checkbox-label">
         <input type="checkbox" id="category-gold-farm">
-        85等開始撈金
+        已85等，四艘一率撈金
       </label>
     </div>
 
@@ -245,8 +245,15 @@
 
     <div class="field checkbox-field">
       <label class="checkbox-label">
-        <input type="radio" name="submarine-loot" id="submarine-loot-gold" checked>
-        撈金幣/練級
+        <input type="radio" name="submarine-loot" id="submarine-loot-level" checked>
+        練級
+      </label>
+    </div>
+
+    <div class="field checkbox-field">
+      <label class="checkbox-label">
+        <input type="radio" name="submarine-loot" id="submarine-loot-gold">
+        撈金
       </label>
     </div>
 
@@ -484,6 +491,6 @@
   </div>
 </dialog>
 
-<script src="script.js?v=48"></script>
+<script src="script.js?v=49"></script>
 </body>
 </html>

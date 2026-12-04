@@ -326,13 +326,14 @@ const categoryPillsEl = document.getElementById("category-pills");
 const submarineDialog = document.getElementById("submarine-dialog");
 const submarineForm = document.getElementById("submarine-form");
 const submarineDurationInput = document.getElementById("submarine-duration");
+const submarineLootLevelInput = document.getElementById("submarine-loot-level");
 const submarineLootGoldInput = document.getElementById("submarine-loot-gold");
 const submarineLootMaterialInput = document.getElementById("submarine-loot-material");
 const submarineToast = document.getElementById("submarine-toast");
 const submarineBatchFourInput = document.getElementById("submarine-batch-four");
 const SUBMARINE_BATCH_SIZE = 4;
 
-[submarineLootGoldInput, submarineLootMaterialInput].forEach((input) => {
+[submarineLootLevelInput, submarineLootGoldInput, submarineLootMaterialInput].forEach((input) => {
   input.addEventListener("change", () => {
     submarineDurationInput.focus();
   });
@@ -416,9 +417,17 @@ function parseDurationCode(code) {
   return (days * 24 * 60 + hours * 60 + minutes) * 60000;
 }
 
+// Stored values: "level" | "farmgold" | "material". Older records used "gold"
+// for the combined 撈金幣/練級 option, which is treated as 練級.
+function normalizeLoot(loot) {
+  return loot === "gold" ? "level" : loot;
+}
+
 function lootLabel(loot) {
-  if (loot === "gold") return "撈金幣/練級";
-  if (loot === "material") return "撈材料";
+  const value = normalizeLoot(loot);
+  if (value === "level") return "練級";
+  if (value === "farmgold") return "撈金";
+  if (value === "material") return "撈材料";
   return "";
 }
 
@@ -473,7 +482,7 @@ function renderCategoryPills() {
   for (const cat of categories) {
     const pill = document.createElement("button");
     pill.type = "button";
-    pill.className = `category-pill ${cat.id === selectedCategoryId ? "is-active" : ""} ${cat.goldFarm ? "is-gold" : ""}`.trim();
+    pill.className = `category-pill ${cat.id === selectedCategoryId ? "is-active" : ""}`.trim();
     pill.dataset.id = cat.id;
     pill.innerHTML = `<span>${escapeHtml(cat.name)}</span><span class="edit-category" data-edit-id="${cat.id}" title="編輯名稱">✎</span><span class="remove-category" data-remove-id="${cat.id}">✕</span>`;
     categoryPillsEl.appendChild(pill);
@@ -518,7 +527,7 @@ function renderSubmarines() {
     const index = countByCategory[sub.categoryId];
 
     const li = document.createElement("li");
-    li.className = `submarine-card ${categoryById(sub.categoryId)?.goldFarm ? "is-gold" : ""}`.trim();
+    li.className = `submarine-card ${sub.loot === "farmgold" ? "is-gold" : ""}`.trim();
     li.dataset.id = sub.id;
     li.dataset.categoryId = sub.categoryId;
     li.innerHTML = `
@@ -694,7 +703,11 @@ categoryPillsEl.addEventListener("click", (e) => {
 openAddSubmarineBtn.addEventListener("click", () => {
   if (selectedCategoryId === ALL_CATEGORIES) return;
   submarineDurationInput.value = "";
-  submarineBatchFourInput.checked = !!categoryById(selectedCategoryId)?.goldFarm;
+  const goldFarm = !!categoryById(selectedCategoryId)?.goldFarm;
+  submarineLootLevelInput.checked = !goldFarm;
+  submarineLootGoldInput.checked = goldFarm;
+  submarineLootMaterialInput.checked = false;
+  submarineBatchFourInput.checked = goldFarm;
   submarineDialog.showModal();
   submarineDurationInput.focus();
 });
@@ -702,7 +715,8 @@ openAddSubmarineBtn.addEventListener("click", () => {
 // Loot selection and the "add four" checkbox only persist while the dialog
 // stays open across consecutive additions; once fully closed they reset.
 function resetSubmarineDialogChoices() {
-  submarineLootGoldInput.checked = true;
+  submarineLootLevelInput.checked = true;
+  submarineLootGoldInput.checked = false;
   submarineLootMaterialInput.checked = false;
   submarineBatchFourInput.checked = false;
 }
@@ -729,7 +743,7 @@ submarineForm.addEventListener("submit", (e) => {
     return;
   }
 
-  const loot = submarineLootGoldInput.checked ? "gold" : submarineLootMaterialInput.checked ? "material" : null;
+  const loot = submarineLootGoldInput.checked ? "farmgold" : submarineLootMaterialInput.checked ? "material" : "level";
 
   const addCount = submarineBatchFourInput.checked ? SUBMARINE_BATCH_SIZE : 1;
   const submarines = loadSubmarines();
