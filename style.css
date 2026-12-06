@@ -651,7 +651,7 @@ dialog {
 .clear-arrived-row {
   display: flex;
   justify-content: center;
-  margin-top: 64px;
+  margin-bottom: 20px;
 }
 
 .btn-clear-arrived {
