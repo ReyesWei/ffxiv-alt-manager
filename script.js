@@ -334,7 +334,7 @@ const submarineBatchFourInput = document.getElementById("submarine-batch-four");
 const SUBMARINE_BATCH_SIZE = 4;
 const GOLD_BAR_SVG = `<svg class="gold-bar-icon" viewBox="0 0 52 24" role="img" aria-label="撈金" xmlns="http://www.w3.org/2000/svg"><title>撈金</title><g stroke="#7a5608" stroke-width="1.2" stroke-linejoin="round"><path d="M12 3h38l-8 7H4z" fill="#ffe68a"/><path d="M4 10h38v11H4z" fill="#f5c542"/><path d="M42 10l8-7v11l-8 7z" fill="#c98f17"/></g><path d="M8 13h14" stroke="#fff6cc" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 
-[submarineLootLevelInput, submarineLootGoldInput, submarineLootMaterialInput].forEach((input) => {
+[submarineLootLevelInput, submarineLootGoldInput, submarineLootMaterialInput, submarineBatchFourInput].forEach((input) => {
   input.addEventListener("change", () => {
     submarineDurationInput.focus();
   });
