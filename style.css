@@ -672,6 +672,22 @@ dialog {
   cursor: not-allowed;
 }
 
+/* Pinned section: finished 撈金 boats, above the normal list */
+.pinned-section {
+  margin-bottom: 24px;
+}
+
+.pinned-section[hidden] {
+  display: none;
+}
+
+.pinned-title {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #e0b84a;
+}
+
 .submarine-card {
   background: #1a1d29;
   border: 1px solid #2a2d3a;

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FFXIV 多帳號管理小工具</title>
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
 <div id="auth-gate" class="auth-gate">
@@ -160,6 +160,11 @@
     <div class="clear-arrived-row">
       <button type="button" id="clear-arrived-btn" class="btn-clear-arrived" disabled>一鍵刪除已回港</button>
     </div>
+
+    <section id="pinned-section" class="pinned-section" hidden>
+      <h3 class="pinned-title">撈金已完成</h3>
+      <ul id="pinned-list" class="submarine-list"></ul>
+    </section>
 
     <ul id="submarine-list" class="submarine-list"></ul>
   </main>
@@ -495,6 +500,6 @@
   </div>
 </dialog>
 
-<script src="script.js?v=54"></script>
+<script src="script.js?v=55"></script>
 </body>
 </html>

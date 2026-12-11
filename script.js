@@ -353,6 +353,8 @@ function showSubmarineToast(count = 1) {
 const openAddSubmarineBtn = document.getElementById("open-add-submarine");
 const closeSubmarineDialogBtn = document.getElementById("close-submarine-dialog");
 const submarineListEl = document.getElementById("submarine-list");
+const pinnedListEl = document.getElementById("pinned-list");
+const pinnedSectionEl = document.getElementById("pinned-section");
 const clearArrivedBtn = document.getElementById("clear-arrived-btn");
 
 let selectedCategoryId = ALL_CATEGORIES;
@@ -511,12 +513,14 @@ function arrivedSubmarinesInSelectedCategory() {
 
 // Keep the clear button exactly as wide as one boat card.
 function syncClearBtnWidth() {
-  const card = submarineListEl.querySelector(".submarine-card");
+  const card = document.querySelector("#pinned-list .submarine-card, #submarine-list .submarine-card");
   if (card) clearArrivedBtn.style.width = `${card.getBoundingClientRect().width}px`;
   else clearArrivedBtn.style.width = "";
 }
 
-new ResizeObserver(syncClearBtnWidth).observe(submarineListEl);
+const clearBtnResizeObserver = new ResizeObserver(syncClearBtnWidth);
+clearBtnResizeObserver.observe(submarineListEl);
+clearBtnResizeObserver.observe(pinnedListEl);
 
 function updateClearArrivedBtn() {
   const count = arrivedSubmarinesInSelectedCategory().length;
@@ -524,38 +528,20 @@ function updateClearArrivedBtn() {
   clearArrivedBtn.textContent = count > 0 ? `一鍵刪除已回港（${count}）` : "一鍵刪除已回港";
 }
 
-function renderSubmarines() {
-  submarineListEl.innerHTML = "";
-  updateClearArrivedBtn();
+// A boat goes to the pinned section only when it is a finished 撈金 boat.
+function isPinnedSubmarine(sub, nowMs) {
+  return sub.loot === "farmgold" && sub.returnAt <= nowMs;
+}
 
-  const categories = loadCategories();
-  const all = loadSubmarines();
-  const subs = (selectedCategoryId === ALL_CATEGORIES
-    ? all
-    : all.filter((s) => s.categoryId === selectedCategoryId)
-  ).sort((a, b) => a.returnAt - b.returnAt);
+let isRenderingSubmarines = false;
 
-  if (categories.length === 0) {
-    submarineListEl.innerHTML = '<li class="empty-state">請先新增分類，再手動新增潛水艇</li>';
-    return;
-  }
-
-  if (subs.length === 0) {
-    submarineListEl.innerHTML = '<li class="empty-state">目前沒有潛水艇資料，選一個分類手動新增吧</li>';
-    return;
-  }
-
-  const countByCategory = {};
-
-  for (const sub of subs) {
-    countByCategory[sub.categoryId] = (countByCategory[sub.categoryId] || 0) + 1;
-    const index = countByCategory[sub.categoryId];
-
-    const li = document.createElement("li");
-    li.className = "submarine-card";
-    li.dataset.id = sub.id;
-    li.dataset.categoryId = sub.categoryId;
-    li.innerHTML = `
+function buildSubmarineCard(sub, index) {
+  const li = document.createElement("li");
+  li.className = "submarine-card";
+  li.dataset.id = sub.id;
+  li.dataset.categoryId = sub.categoryId;
+  li.dataset.loot = sub.loot || "";
+  li.innerHTML = `
       <div class="submarine-card-header">
         <div class="submarine-title">
           <span class="category-badge">${escapeHtml(categoryNameById(sub.categoryId))}</span>
@@ -579,11 +565,51 @@ function renderSubmarines() {
         </div>
       </div>
     `;
-    submarineListEl.appendChild(li);
-  }
+  return li;
+}
 
-  syncClearBtnWidth();
-  tickCountdowns();
+function renderSubmarines() {
+  isRenderingSubmarines = true;
+  try {
+    submarineListEl.innerHTML = "";
+    pinnedListEl.innerHTML = "";
+    pinnedSectionEl.hidden = true;
+    updateClearArrivedBtn();
+
+    const categories = loadCategories();
+    const all = loadSubmarines();
+    const subs = (selectedCategoryId === ALL_CATEGORIES
+      ? all
+      : all.filter((s) => s.categoryId === selectedCategoryId)
+    ).sort((a, b) => a.returnAt - b.returnAt);
+
+    if (categories.length === 0) {
+      submarineListEl.innerHTML = '<li class="empty-state">請先新增分類，再手動新增潛水艇</li>';
+      return;
+    }
+
+    if (subs.length === 0) {
+      submarineListEl.innerHTML = '<li class="empty-state">目前沒有潛水艇資料，選一個分類手動新增吧</li>';
+      return;
+    }
+
+    // Letters (A, B, C…) are assigned over the full sorted list BEFORE the
+    // boats are split between the two sections, so pinning never renames a boat.
+    const nowMs = Date.now();
+    const countByCategory = {};
+
+    for (const sub of subs) {
+      countByCategory[sub.categoryId] = (countByCategory[sub.categoryId] || 0) + 1;
+      const card = buildSubmarineCard(sub, countByCategory[sub.categoryId]);
+      (isPinnedSubmarine(sub, nowMs) ? pinnedListEl : submarineListEl).appendChild(card);
+    }
+
+    pinnedSectionEl.hidden = pinnedListEl.children.length === 0;
+    syncClearBtnWidth();
+    tickCountdowns();
+  } finally {
+    isRenderingSubmarines = false;
+  }
 }
 
 let sharedAudioCtx = null;
@@ -615,7 +641,8 @@ function playAlertSound() {
 }
 
 function tickCountdowns() {
-  document.querySelectorAll("#submarine-list .submarine-card").forEach((card) => {
+  let needRerender = false;
+  document.querySelectorAll("#pinned-list .submarine-card, #submarine-list .submarine-card").forEach((card) => {
     const countdownEl = card.querySelector(".submarine-countdown");
     if (!countdownEl) return;
 
@@ -631,6 +658,8 @@ function tickCountdowns() {
       countdownEl.textContent = "已回港！";
       if (statusEl) statusEl.textContent = "已回港！";
       card.classList.add("is-arrived");
+      // A 撈金 boat that just finished must move into the pinned section.
+      if (card.dataset.loot === "farmgold" && !card.closest("#pinned-list")) needRerender = true;
       if (progressFill) progressFill.style.width = "100%";
       if (!notifiedIds.has(card.dataset.id)) {
         notifiedIds.add(card.dataset.id);
@@ -644,12 +673,16 @@ function tickCountdowns() {
       countdownEl.textContent = formatRemaining(remaining);
       if (statusEl) statusEl.textContent = "探索中";
       card.classList.remove("is-arrived");
+      if (card.closest("#pinned-list")) needRerender = true;
       if (progressFill) {
         const pct = totalMs > 0 ? Math.min(100, Math.max(0, ((now - departedAt) / totalMs) * 100)) : 0;
         progressFill.style.width = `${pct}%`;
       }
     }
   });
+  // Re-render once so a boat that changed state lands in the right section.
+  // Skipped while already rendering to rule out any recursion.
+  if (needRerender && !isRenderingSubmarines) renderSubmarines();
 }
 
 setInterval(() => {
@@ -809,7 +842,7 @@ submarineForm.addEventListener("submit", (e) => {
   showSubmarineToast(addCount);
 });
 
-submarineListEl.addEventListener("click", (e) => {
+function handleSubmarineListClick(e) {
   const btn = e.target.closest('button[data-action="delete-submarine"]');
   if (btn) {
     if (!confirm("確定要刪除這艘潛水艇的倒數嗎？")) return;
@@ -823,7 +856,10 @@ submarineListEl.addEventListener("click", (e) => {
     selectedCategoryId = card.dataset.categoryId;
     renderCategoryPills();
   }
-});
+}
+
+submarineListEl.addEventListener("click", handleSubmarineListClick);
+pinnedListEl.addEventListener("click", handleSubmarineListClick);
 
 renderCategoryPills();
 
