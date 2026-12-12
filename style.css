@@ -602,6 +602,13 @@ dialog {
   color: #fff;
 }
 
+/* 缺部件: orange outline only, background untouched */
+.category-pill.is-missing-parts,
+.category-pill.is-missing-parts.is-active {
+  border-color: #ff9a2e;
+  border-width: 2px;
+}
+
 .category-pill.is-add {
   border-style: dashed;
   border-color: #3a3f55;

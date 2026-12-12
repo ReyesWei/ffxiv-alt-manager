@@ -319,6 +319,7 @@ const categoryNameInput = document.getElementById("category-name");
 const categoryDialogTitle = document.getElementById("category-dialog-title");
 const categorySubmitBtn = document.getElementById("category-submit-btn");
 const categoryGoldFarmInput = document.getElementById("category-gold-farm");
+const categoryMissingPartsInput = document.getElementById("category-missing-parts");
 let editingCategoryId = null;
 const closeCategoryDialogBtn = document.getElementById("close-category-dialog");
 const categoryPillsEl = document.getElementById("category-pills");
@@ -486,7 +487,7 @@ function renderCategoryPills() {
   for (const cat of categories) {
     const pill = document.createElement("button");
     pill.type = "button";
-    pill.className = `category-pill ${cat.id === selectedCategoryId ? "is-active" : ""}`.trim();
+    pill.className = `category-pill ${cat.id === selectedCategoryId ? "is-active" : ""} ${cat.missingParts ? "is-missing-parts" : ""}`.trim();
     pill.dataset.id = cat.id;
     pill.innerHTML = `<span>${escapeHtml(cat.name)}</span><span class="edit-category" data-edit-id="${cat.id}" title="編輯名稱">✎</span><span class="remove-category" data-remove-id="${cat.id}">✕</span>`;
     categoryPillsEl.appendChild(pill);
@@ -717,10 +718,11 @@ categoryForm.addEventListener("submit", (e) => {
     if (target) {
       target.name = name;
       target.goldFarm = categoryGoldFarmInput.checked;
+      target.missingParts = categoryMissingPartsInput.checked;
     }
     saveCategories(categories);
   } else {
-    const newCategory = { id: crypto.randomUUID(), name, goldFarm: categoryGoldFarmInput.checked };
+    const newCategory = { id: crypto.randomUUID(), name, goldFarm: categoryGoldFarmInput.checked, missingParts: categoryMissingPartsInput.checked };
     categories.push(newCategory);
     saveCategories(categories);
     selectedCategoryId = newCategory.id;
@@ -753,6 +755,7 @@ categoryPillsEl.addEventListener("click", (e) => {
     categorySubmitBtn.textContent = "儲存";
     categoryNameInput.value = cat.name;
     categoryGoldFarmInput.checked = !!cat.goldFarm;
+    categoryMissingPartsInput.checked = !!cat.missingParts;
     categoryDialog.showModal();
     categoryNameInput.focus();
     return;
