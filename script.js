@@ -1055,12 +1055,12 @@ function renderCaptureRows(rows) {
   rows.forEach((row, i) => {
     const div = document.createElement("div");
     div.className = "capture-row";
+    div.title = `辨識原文：${row.src}`;
     div.innerHTML = `
       <span class="capture-row-name">第 ${i + 1} 艘</span>
       <input type="number" min="0" inputmode="numeric" data-unit="day" value="${row.day}"> 天
       <input type="number" min="0" inputmode="numeric" data-unit="hour" value="${row.hour}"> 小時
-      <input type="number" min="0" inputmode="numeric" data-unit="minute" value="${row.minute}"> 分鐘
-      <span class="capture-row-src">原文：${escapeHtml(row.src)}</span>`;
+      <input type="number" min="0" inputmode="numeric" data-unit="minute" value="${row.minute}"> 分鐘`;
     captureRowsEl.appendChild(div);
   });
   captureAddBtn.textContent = `新增 ${rows.length} 艘`;

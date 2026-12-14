@@ -1064,21 +1064,22 @@ dialog {
 .capture-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  margin-bottom: 6px;
   color: #c4c6d4;
 }
 
 .capture-row .capture-row-name {
-  min-width: 4.5em;
+  min-width: 3.6em;
   font-weight: 600;
 }
 
 .capture-row input[type="number"] {
-  width: 4.2em;
-  min-height: 36px;
-  padding: 0 6px;
+  width: 3.6em;
+  min-height: 34px;
+  padding: 0 4px;
   border-radius: 8px;
   border: 1px solid #2a2d3a;
   background: #1a1d29;
