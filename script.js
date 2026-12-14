@@ -1000,7 +1000,8 @@ function normalizeOcrLine(line) {
     .replace(/[时畤]/g, "時")
     .replace(/钟/g, "鐘")
     .replace(/余/g, "餘")
-    .replace(/(?<=\d)[Oo○]|[Oo○](?=\d)/g, "0");
+    .replace(/(?<=\d)[Oo○]|[Oo○](?=\d)/g, "0")
+    .replace(/(?<=\d)[lI|]|[lI|](?=\d)/g, "1");
 }
 
 // Returns { minutes, units } for text such as "1日2小時30分", or null.
