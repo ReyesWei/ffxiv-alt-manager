@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FFXIV 多帳號管理小工具</title>
-<link rel="stylesheet" href="style.css?v=61">
+<link rel="stylesheet" href="style.css?v=62">
 </head>
 <body>
 <div id="auth-gate" class="auth-gate">
@@ -258,6 +258,7 @@
         <button type="button" id="capture-recognize-btn" class="btn-icon capture-btn">📷 截圖辨識剩餘時間</button>
         <button type="button" id="capture-stop-btn" class="btn-icon capture-stop" hidden>停止分享螢幕</button>
       </div>
+      <p class="field-hint capture-paste-hint">不想分享螢幕：用 <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> 框選遊戲畫面（或按 <kbd>PrtScn</kbd>），回到這個視窗按 <kbd>Ctrl</kbd>+<kbd>V</kbd> 貼上就會辨識</p>
       <p id="capture-status" class="field-hint" hidden></p>
       <div id="capture-results" class="capture-results" hidden>
         <div class="capture-results-title">辨識結果（可直接修改）</div>
@@ -527,6 +528,6 @@
   </div>
 </dialog>
 
-<script src="script.js?v=65"></script>
+<script src="script.js?v=66"></script>
 </body>
 </html>

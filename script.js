@@ -1085,22 +1085,10 @@ function clearCaptureResults() {
   setCaptureStatus("");
 }
 
-async function recognizeFromScreen() {
-  clearCaptureResults();
+// OCR one frame (canvas) and show the rows. Always frees the OCR engine and the canvas afterwards.
+async function recognizeFrame(frame) {
   captureRecognizeBtn.disabled = true;
-  let frame = null;
   try {
-    if (!(await ensureCaptureStream())) return;
-    // short pause so the freshly shared window has painted a real frame
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    frame = grabFrameCanvas();
-    // one frame is all we need: stop sharing right away so nothing keeps recording the game
-    stopCaptureStream();
-    if (!frame) {
-      setCaptureStatus("抓不到畫面，請重新分享螢幕後再試一次");
-      return;
-    }
-
     setCaptureStatus("載入辨識元件…（第一次使用需下載約 2MB，之後會快取）");
     const worker = await getOcrWorker();
 
@@ -1119,7 +1107,7 @@ async function recognizeFromScreen() {
     captureRawDetails.hidden = false;
 
     if (rows.length === 0) {
-      setCaptureStatus("找不到「剩餘時間」。請確認遊戲視窗裡有顯示潛水艇的剩餘時間彈窗，或展開下方原文看看辨識到什麼。");
+      setCaptureStatus("找不到「剩餘時間」。請確認截圖裡有顯示潛水艇的剩餘時間彈窗，或展開下方原文看看辨識到什麼。");
       return;
     }
     const used = rows.slice(0, CAPTURE_MAX_BOATS);
@@ -1133,16 +1121,64 @@ async function recognizeFromScreen() {
     console.error(err);
     setCaptureStatus("辨識失敗：可能是辨識元件下載不到，請確認網路後再試一次。");
   } finally {
-    // nothing stays alive between runs: sharing is already stopped, now free the OCR engine and the frame
-    stopCaptureStream();
+    // nothing stays alive between runs: free the OCR engine and the frame
     releaseOcrWorker();
-    if (frame) {
-      frame.width = 0;
-      frame.height = 0;
-    }
+    frame.width = 0;
+    frame.height = 0;
     captureRecognizeBtn.disabled = false;
   }
 }
+
+async function recognizeFromScreen() {
+  clearCaptureResults();
+  captureRecognizeBtn.disabled = true;
+  let frame = null;
+  try {
+    if (!(await ensureCaptureStream())) return;
+    // short pause so the freshly shared window has painted a real frame
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    frame = grabFrameCanvas();
+    // one frame is all we need: stop sharing right away so nothing keeps recording the game
+    stopCaptureStream();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    stopCaptureStream();
+    captureRecognizeBtn.disabled = false;
+  }
+  if (!frame) {
+    setCaptureStatus("抓不到畫面，請重新分享螢幕後再試一次");
+    return;
+  }
+  await recognizeFrame(frame);
+}
+
+// Paste path: no screen sharing at all. Take a screenshot with the OS (Win+Shift+S / PrtScn) and press Ctrl+V.
+async function recognizeFromImageBlob(blob) {
+  clearCaptureResults();
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch (err) {
+    setCaptureStatus("貼上的內容讀不出圖片，請重新截圖再貼上");
+    return;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  bitmap.close();
+  captureFrameTime = Date.now();
+  await recognizeFrame(canvas);
+}
+
+document.addEventListener("paste", (event) => {
+  if (!submarineDialog.open || captureRecognizeBtn.disabled) return;
+  const item = [...(event.clipboardData?.items || [])].find((it) => it.type.startsWith("image/"));
+  if (!item) return;
+  event.preventDefault();
+  recognizeFromImageBlob(item.getAsFile());
+});
 
 captureRecognizeBtn.addEventListener("click", recognizeFromScreen);
 captureStopBtn.addEventListener("click", () => {

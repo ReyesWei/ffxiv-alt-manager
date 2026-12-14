@@ -1123,3 +1123,15 @@ dialog {
   overflow: auto;
   margin: 6px 0 0;
 }
+
+.capture-paste-hint {
+  margin-top: 6px;
+}
+
+.capture-paste-hint kbd {
+  padding: 1px 5px;
+  border: 1px solid #3a3f55;
+  border-radius: 4px;
+  background: #12141c;
+  font-size: 0.85em;
+}
