@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FFXIV 多帳號管理小工具</title>
-<link rel="stylesheet" href="style.css?v=58">
+<link rel="stylesheet" href="style.css?v=59">
 </head>
 <body>
 <div id="auth-gate" class="auth-gate">
@@ -154,10 +154,7 @@
   <main class="content">
     <div class="submarine-toolbar">
       <div id="category-pills" class="category-pills"></div>
-      <div class="submarine-toolbar-actions">
-        <button type="button" id="open-add-submarine" class="btn-primary btn-add" disabled>＋ 手動新增</button>
-        <button type="button" id="open-capture" class="btn-primary btn-add btn-capture">📷 截圖</button>
-      </div>
+      <button type="button" id="open-add-submarine" class="btn-primary btn-add" disabled>＋ 手動新增</button>
     </div>
 
     <div class="clear-arrived-row">
@@ -255,6 +252,26 @@
     </div>
 
     <div id="submarine-toast" class="inline-toast" role="status" aria-live="polite">✓ 已新增</div>
+
+    <div class="field capture-field">
+      <div class="capture-field-row">
+        <button type="button" id="capture-recognize-btn" class="btn-icon capture-btn">📷 截圖辨識剩餘時間</button>
+        <button type="button" id="capture-stop-btn" class="btn-icon capture-stop" hidden>停止分享螢幕</button>
+      </div>
+      <p id="capture-status" class="field-hint" hidden></p>
+      <div id="capture-results" class="capture-results" hidden>
+        <div class="capture-results-title">辨識結果（可直接修改）</div>
+        <div id="capture-rows"></div>
+        <div class="capture-results-actions">
+          <button type="button" id="capture-add-btn" class="btn-primary">新增</button>
+          <button type="button" id="capture-discard-btn" class="btn-icon">捨棄</button>
+        </div>
+      </div>
+      <details id="capture-raw-details" class="capture-raw" hidden>
+        <summary>查看辨識原文</summary>
+        <pre id="capture-raw"></pre>
+      </details>
+    </div>
 
     <div class="field">
       <label for="submarine-duration">剩餘時間</label>
@@ -510,39 +527,6 @@
   </div>
 </dialog>
 
-<div id="capture-overlay" class="capture-overlay" hidden>
-  <div class="capture-bar">
-    <span id="capture-hint">拖曳框選要截取的範圍（Esc 取消）</span>
-    <span class="capture-bar-actions">
-      <button type="button" id="capture-confirm" class="btn-primary" disabled>✓ 確認</button>
-      <button type="button" id="capture-retake" class="btn-icon">↺ 重新截取畫面</button>
-      <button type="button" id="capture-cancel" class="btn-icon">✕ 取消</button>
-    </span>
-  </div>
-  <div class="capture-stage">
-    <div id="capture-wrap" class="capture-wrap">
-      <canvas id="capture-canvas"></canvas>
-      <div id="capture-selection" class="capture-selection" hidden></div>
-    </div>
-  </div>
-</div>
-
-<dialog id="capture-result-dialog">
-  <div class="form-card">
-    <div class="dialog-header">
-      <h2>截圖結果</h2>
-      <button type="button" id="close-capture-result" class="btn-icon" aria-label="關閉">✕</button>
-    </div>
-    <div class="capture-result-box"><canvas id="capture-result-canvas"></canvas></div>
-    <p id="capture-result-info" class="field-hint"></p>
-    <div class="capture-result-actions">
-      <button type="button" id="capture-copy" class="btn-icon">複製圖片</button>
-      <button type="button" id="capture-again" class="btn-primary">再截一張</button>
-      <button type="button" id="capture-stop" class="btn-icon danger">停止分享螢幕</button>
-    </div>
-  </div>
-</dialog>
-
-<script src="script.js?v=57"></script>
+<script src="script.js?v=58"></script>
 </body>
 </html>

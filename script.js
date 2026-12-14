@@ -795,6 +795,7 @@ openAddSubmarineBtn.addEventListener("click", () => {
 // Loot selection and the "add four" checkbox only persist while the dialog
 // stays open across consecutive additions; once fully closed they reset.
 function resetSubmarineDialogChoices() {
+  clearCaptureResults();
   submarineLootLevelInput.checked = true;
   submarineLootGoldInput.checked = false;
   submarineLootMaterialInput.checked = false;
@@ -866,41 +867,51 @@ pinnedListEl.addEventListener("click", handleSubmarineListClick);
 
 renderCategoryPills();
 
-/* ---------- Screen capture: grab a frame of the game window, crop a region ---------- */
-const openCaptureBtn = document.getElementById("open-capture");
-const captureOverlay = document.getElementById("capture-overlay");
-const captureCanvas = document.getElementById("capture-canvas");
-const captureWrap = document.getElementById("capture-wrap");
-const captureSelectionEl = document.getElementById("capture-selection");
-const captureConfirmBtn = document.getElementById("capture-confirm");
-const captureRetakeBtn = document.getElementById("capture-retake");
-const captureCancelBtn = document.getElementById("capture-cancel");
-const captureResultDialog = document.getElementById("capture-result-dialog");
-const captureResultCanvas = document.getElementById("capture-result-canvas");
-const captureResultInfo = document.getElementById("capture-result-info");
+/* ---------- Screen capture + OCR: read 剩餘時間 rows from the game window ---------- */
+const TESSERACT_SRC = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+const TESSERACT_SRI = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
+const TESSDATA_PATH = "https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0_fast";
+const CAPTURE_MAX_BOATS = 4;
+
+const captureRecognizeBtn = document.getElementById("capture-recognize-btn");
+const captureStopBtn = document.getElementById("capture-stop-btn");
+const captureStatusEl = document.getElementById("capture-status");
+const captureResultsEl = document.getElementById("capture-results");
+const captureRowsEl = document.getElementById("capture-rows");
+const captureAddBtn = document.getElementById("capture-add-btn");
+const captureDiscardBtn = document.getElementById("capture-discard-btn");
+const captureRawDetails = document.getElementById("capture-raw-details");
+const captureRawEl = document.getElementById("capture-raw");
 
 let captureStream = null;
-let captureSelection = null; // {x, y, w, h} in canvas (native) pixels
-let lastCaptureCanvas = null; // cropped result, kept for the later OCR step
+let captureFrameTime = 0; // when the frame that was read was grabbed
+let ocrWorker = null;
+let tesseractLoading = null;
 const captureVideo = document.createElement("video");
 captureVideo.muted = true;
 captureVideo.playsInline = true;
 
-function updateCaptureButton() {
-  openCaptureBtn.textContent = captureStream ? "📷 截圖（分享中）" : "📷 截圖";
+function setCaptureStatus(text) {
+  captureStatusEl.textContent = text || "";
+  captureStatusEl.hidden = !text;
+}
+
+function updateCaptureButtons() {
+  captureRecognizeBtn.textContent = captureStream ? "📷 重新截圖辨識（分享中）" : "📷 截圖辨識剩餘時間";
+  captureStopBtn.hidden = !captureStream;
 }
 
 function stopCaptureStream() {
   if (captureStream) captureStream.getTracks().forEach((t) => t.stop());
   captureStream = null;
   captureVideo.srcObject = null;
-  updateCaptureButton();
+  updateCaptureButtons();
 }
 
 async function ensureCaptureStream() {
   if (captureStream && captureStream.active) return true;
   if (!navigator.mediaDevices?.getDisplayMedia) {
-    alert("這個瀏覽器不支援螢幕擷取，請改用電腦版 Chrome 或 Edge");
+    setCaptureStatus("這個瀏覽器不支援螢幕擷取，請改用電腦版 Chrome 或 Edge");
     return false;
   }
   try {
@@ -915,146 +926,221 @@ async function ensureCaptureStream() {
   if (!captureVideo.videoWidth) {
     await new Promise((resolve) => captureVideo.addEventListener("loadedmetadata", resolve, { once: true }));
   }
-  updateCaptureButton();
+  updateCaptureButtons();
   return true;
 }
 
-function closeCaptureOverlay() {
-  captureOverlay.hidden = true;
-  captureSelection = null;
-  captureSelectionEl.hidden = true;
-  captureConfirmBtn.disabled = true;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (tesseractLoading) return tesseractLoading;
+  tesseractLoading = new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = TESSERACT_SRC;
+    el.integrity = TESSERACT_SRI;
+    el.crossOrigin = "anonymous";
+    el.onload = () => resolve();
+    el.onerror = () => {
+      tesseractLoading = null;
+      reject(new Error("tesseract script failed to load"));
+    };
+    document.head.appendChild(el);
+  });
+  return tesseractLoading;
 }
 
-// Draw the current frame of the shared window onto the overlay canvas, scaled to fit.
-async function grabFrameIntoOverlay() {
-  // Give the video a moment so the frame is fresh.
-  await new Promise((resolve) => setTimeout(resolve, 150));
+async function getOcrWorker() {
+  if (ocrWorker) return ocrWorker;
+  await loadTesseract();
+  ocrWorker = await Tesseract.createWorker("chi_tra", 1, {
+    langPath: TESSDATA_PATH,
+    logger: (m) => {
+      if (m.status === "recognizing text") setCaptureStatus(`辨識中… ${Math.round((m.progress || 0) * 100)}%`);
+    },
+  });
+  // 11 = sparse text: finds scattered text blobs, which suits a full game screen
+  await ocrWorker.setParameters({ tessedit_pageseg_mode: "11" });
+  return ocrWorker;
+}
+
+function grabFrameCanvas() {
   const w = captureVideo.videoWidth;
   const h = captureVideo.videoHeight;
-  if (!w || !h) return false;
-  captureCanvas.width = w;
-  captureCanvas.height = h;
-  captureCanvas.getContext("2d").drawImage(captureVideo, 0, 0, w, h);
-  captureOverlay.hidden = false;
-  const stage = captureOverlay.querySelector(".capture-stage");
-  const scale = Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 1);
-  captureCanvas.style.width = `${Math.floor(w * scale)}px`;
-  captureCanvas.style.height = `${Math.floor(h * scale)}px`;
-  captureSelection = null;
-  captureSelectionEl.hidden = true;
-  captureConfirmBtn.disabled = true;
-  return true;
+  if (!w || !h) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d").drawImage(captureVideo, 0, 0, w, h);
+  captureFrameTime = Date.now();
+  return canvas;
 }
 
-async function startCapture() {
-  if (!(await ensureCaptureStream())) return;
-  const ok = await grabFrameIntoOverlay();
-  if (!ok) {
-    alert("抓不到畫面，請重新分享螢幕後再試一次");
-    stopCaptureStream();
+function invertedCopy(src) {
+  const c = document.createElement("canvas");
+  c.width = src.width;
+  c.height = src.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(src, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = 255 - d[i];
+    d[i + 1] = 255 - d[i + 1];
+    d[i + 2] = 255 - d[i + 2];
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+// Clean up typical OCR slips before parsing.
+function normalizeOcrLine(line) {
+  return line
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/\s+/g, "")
+    .replace(/曰/g, "日")
+    .replace(/[时畤]/g, "時")
+    .replace(/钟/g, "鐘")
+    .replace(/余/g, "餘")
+    .replace(/(?<=\d)[Oo○]|[Oo○](?=\d)/g, "0");
+}
+
+// Returns { minutes, units } for text such as "1日2小時30分", or null.
+function parseRemainingTime(text) {
+  const day = text.match(/(\d+)日/);
+  const hour = text.match(/(\d+)(?:小時|時|h)/i);
+  const minute = text.match(/(\d+)(?:分鐘|分|m)/i);
+  const units = [day, hour, minute].filter(Boolean).length;
+  if (units === 0) return null;
+  const minutes = (day ? Number(day[1]) * 1440 : 0) + (hour ? Number(hour[1]) * 60 : 0) + (minute ? Number(minute[1]) : 0);
+  return { minutes, units, day: day ? Number(day[1]) : 0, hour: hour ? Number(hour[1]) : 0, minute: minute ? Number(minute[1]) : 0 };
+}
+
+// Pull the 剩餘時間 rows (top to bottom) out of the OCR text.
+function extractRemainingRows(rawText) {
+  const rows = [];
+  let pendingLabel = false;
+  for (const rawLine of rawText.split("\n")) {
+    const line = normalizeOcrLine(rawLine);
+    if (!line) continue;
+    const hasLabel = /剩[餘余]|剩/.test(line);
+    const parsed = parseRemainingTime(line);
+
+    if (parsed && (hasLabel || parsed.units >= 2 || pendingLabel)) {
+      rows.push({ ...parsed, src: rawLine.trim() });
+      pendingLabel = false;
+    } else if (hasLabel) {
+      pendingLabel = true; // label and value may come as separate text blobs
+    } else {
+      pendingLabel = false;
+    }
+  }
+  return rows;
+}
+
+function renderCaptureRows(rows) {
+  captureRowsEl.innerHTML = "";
+  rows.forEach((row, i) => {
+    const div = document.createElement("div");
+    div.className = "capture-row";
+    div.innerHTML = `
+      <span class="capture-row-name">第 ${i + 1} 艘</span>
+      <input type="number" min="0" inputmode="numeric" data-unit="day" value="${row.day}"> 日
+      <input type="number" min="0" inputmode="numeric" data-unit="hour" value="${row.hour}"> 時
+      <input type="number" min="0" inputmode="numeric" data-unit="minute" value="${row.minute}"> 分
+      <span class="capture-row-src">原文：${escapeHtml(row.src)}</span>`;
+    captureRowsEl.appendChild(div);
+  });
+  captureAddBtn.textContent = `新增 ${rows.length} 艘`;
+  captureResultsEl.hidden = rows.length === 0;
+}
+
+function clearCaptureResults() {
+  captureRowsEl.innerHTML = "";
+  captureResultsEl.hidden = true;
+  captureRawDetails.hidden = true;
+  setCaptureStatus("");
+}
+
+async function recognizeFromScreen() {
+  clearCaptureResults();
+  captureRecognizeBtn.disabled = true;
+  try {
+    if (!(await ensureCaptureStream())) return;
+    // short pause so the freshly shared window has painted a real frame
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const frame = grabFrameCanvas();
+    if (!frame) {
+      setCaptureStatus("抓不到畫面，請重新分享螢幕後再試一次");
+      stopCaptureStream();
+      return;
+    }
+
+    setCaptureStatus("載入辨識元件…（第一次使用需下載約 2MB，之後會快取）");
+    const worker = await getOcrWorker();
+
+    setCaptureStatus("辨識中…");
+    let text = (await worker.recognize(frame)).data.text;
+    let rows = extractRemainingRows(text);
+    if (rows.length === 0) {
+      // light text on a dark background sometimes reads better inverted
+      text += "\n----- 反相 -----\n";
+      const second = (await worker.recognize(invertedCopy(frame))).data.text;
+      text += second;
+      rows = extractRemainingRows(second);
+    }
+
+    captureRawEl.textContent = text;
+    captureRawDetails.hidden = false;
+
+    if (rows.length === 0) {
+      setCaptureStatus("找不到「剩餘時間」。請確認遊戲視窗裡有顯示潛水艇的剩餘時間彈窗，或展開下方原文看看辨識到什麼。");
+      return;
+    }
+    const used = rows.slice(0, CAPTURE_MAX_BOATS);
+    renderCaptureRows(used);
+    setCaptureStatus(
+      rows.length > CAPTURE_MAX_BOATS
+        ? `辨識到 ${rows.length} 列，只取前 ${CAPTURE_MAX_BOATS} 列。請確認後再新增。`
+        : `辨識到 ${used.length} 艘，請確認時間後按「新增」。`
+    );
+  } catch (err) {
+    console.error(err);
+    setCaptureStatus("辨識失敗：可能是辨識元件下載不到，請確認網路後再試一次。");
+  } finally {
+    captureRecognizeBtn.disabled = false;
   }
 }
 
-openCaptureBtn.addEventListener("click", startCapture);
-captureRetakeBtn.addEventListener("click", grabFrameIntoOverlay);
-captureCancelBtn.addEventListener("click", closeCaptureOverlay);
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !captureOverlay.hidden) closeCaptureOverlay();
+captureRecognizeBtn.addEventListener("click", recognizeFromScreen);
+captureStopBtn.addEventListener("click", () => {
+  stopCaptureStream();
+  setCaptureStatus("已停止分享螢幕");
 });
+captureDiscardBtn.addEventListener("click", clearCaptureResults);
 
-// Drag to select a region on the frozen frame.
-let captureDragStart = null;
-
-function capturePointToCanvas(e) {
-  const rect = captureCanvas.getBoundingClientRect();
-  const x = Math.min(Math.max(e.clientX - rect.left, 0), rect.width);
-  const y = Math.min(Math.max(e.clientY - rect.top, 0), rect.height);
-  return { x, y, scaleX: captureCanvas.width / rect.width, scaleY: captureCanvas.height / rect.height };
-}
-
-captureWrap.addEventListener("pointerdown", (e) => {
-  captureWrap.setPointerCapture(e.pointerId);
-  const p = capturePointToCanvas(e);
-  captureDragStart = p;
-  captureSelection = null;
-  captureConfirmBtn.disabled = true;
-  captureSelectionEl.hidden = false;
-  Object.assign(captureSelectionEl.style, { left: `${p.x}px`, top: `${p.y}px`, width: "0px", height: "0px" });
-});
-
-captureWrap.addEventListener("pointermove", (e) => {
-  if (!captureDragStart) return;
-  const p = capturePointToCanvas(e);
-  const left = Math.min(captureDragStart.x, p.x);
-  const top = Math.min(captureDragStart.y, p.y);
-  Object.assign(captureSelectionEl.style, {
-    left: `${left}px`,
-    top: `${top}px`,
-    width: `${Math.abs(p.x - captureDragStart.x)}px`,
-    height: `${Math.abs(p.y - captureDragStart.y)}px`,
+captureAddBtn.addEventListener("click", () => {
+  const loot = submarineLootGoldInput.checked ? "farmgold" : submarineLootMaterialInput.checked ? "material" : "level";
+  const added = [];
+  const now = Date.now();
+  captureRowsEl.querySelectorAll(".capture-row").forEach((rowEl) => {
+    const get = (unit) => Number(rowEl.querySelector(`[data-unit="${unit}"]`).value) || 0;
+    const ms = (get("day") * 1440 + get("hour") * 60 + get("minute")) * 60000;
+    if (ms <= 0) return;
+    // time left is measured at the moment of the screenshot, not at the click
+    const returnAt = captureFrameTime + ms;
+    if (returnAt <= now) return;
+    added.push({ id: crypto.randomUUID(), categoryId: selectedCategoryId, departedAt: now, returnAt, loot });
   });
-});
 
-captureWrap.addEventListener("pointerup", (e) => {
-  if (!captureDragStart) return;
-  const start = captureDragStart;
-  captureDragStart = null;
-  const p = capturePointToCanvas(e);
-  const w = Math.abs(p.x - start.x) * start.scaleX;
-  const h = Math.abs(p.y - start.y) * start.scaleY;
-  if (w < 8 || h < 8) {
-    captureSelectionEl.hidden = true;
+  if (added.length === 0) {
+    setCaptureStatus("沒有可新增的時間，請檢查數字");
     return;
   }
-  captureSelection = {
-    x: Math.min(start.x, p.x) * start.scaleX,
-    y: Math.min(start.y, p.y) * start.scaleY,
-    w,
-    h,
-  };
-  captureConfirmBtn.disabled = false;
-});
 
-captureConfirmBtn.addEventListener("click", () => {
-  if (!captureSelection) return;
-  const { x, y, w, h } = captureSelection;
-  const out = document.createElement("canvas");
-  out.width = Math.round(w);
-  out.height = Math.round(h);
-  out.getContext("2d").drawImage(captureCanvas, x, y, w, h, 0, 0, out.width, out.height);
-  lastCaptureCanvas = out;
-
-  captureResultCanvas.width = out.width;
-  captureResultCanvas.height = out.height;
-  captureResultCanvas.getContext("2d").drawImage(out, 0, 0);
-  captureResultInfo.textContent = `已截取 ${out.width} × ${out.height} 像素`;
-  closeCaptureOverlay();
-  captureResultDialog.showModal();
-});
-
-document.getElementById("close-capture-result").addEventListener("click", () => captureResultDialog.close());
-
-document.getElementById("capture-again").addEventListener("click", () => {
-  captureResultDialog.close();
-  startCapture();
-});
-
-document.getElementById("capture-stop").addEventListener("click", () => {
-  stopCaptureStream();
-  captureResultDialog.close();
-});
-
-document.getElementById("capture-copy").addEventListener("click", () => {
-  if (!lastCaptureCanvas) return;
-  lastCaptureCanvas.toBlob(async (blob) => {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      captureResultInfo.textContent = "✓ 已複製到剪貼簿";
-    } catch (err) {
-      captureResultInfo.textContent = "複製失敗，這個瀏覽器可能不允許";
-    }
-  }, "image/png");
+  saveSubmarines([...loadSubmarines(), ...added]);
+  renderSubmarines();
+  showSubmarineToast(added.length);
+  clearCaptureResults();
+  submarineDurationInput.focus();
 });
 
 /* ---------- ntfy push notifications ---------- */
