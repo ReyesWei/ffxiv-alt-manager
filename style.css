@@ -1039,7 +1039,7 @@ dialog {
   z-index: 2000;
   display: flex;
   flex-direction: column;
-  background: rgba(8, 9, 14, 0.96);
+  background: #08090e;
 }
 
 .capture-overlay[hidden] {
@@ -1048,6 +1048,7 @@ dialog {
 
 .capture-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1061,6 +1062,11 @@ dialog {
 .capture-bar-actions {
   display: flex;
   gap: 8px;
+}
+
+.capture-bar-actions button,
+.capture-result-actions button {
+  white-space: nowrap;
 }
 
 .capture-bar-actions .btn-primary {
