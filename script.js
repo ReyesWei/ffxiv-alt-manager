@@ -1086,8 +1086,25 @@ function clearCaptureResults() {
 }
 
 // OCR one frame (canvas) and show the rows. Always frees the OCR engine and the canvas afterwards.
+const OCR_MAX_WIDTH = 2560; // bigger frames (4K) are scaled down: much less CPU/RAM, text is still large enough
+
+function shrinkFrameIfHuge(frame) {
+  if (frame.width <= OCR_MAX_WIDTH) return frame;
+  const scale = OCR_MAX_WIDTH / frame.width;
+  const small = document.createElement("canvas");
+  small.width = OCR_MAX_WIDTH;
+  small.height = Math.round(frame.height * scale);
+  small.getContext("2d").drawImage(frame, 0, 0, small.width, small.height);
+  frame.width = 0;
+  frame.height = 0;
+  return small;
+}
+
 async function recognizeFrame(frame) {
   captureRecognizeBtn.disabled = true;
+  const startedAt = performance.now();
+  frame = shrinkFrameIfHuge(frame);
+  const sizeLabel = `${frame.width}×${frame.height}`;
   try {
     setCaptureStatus("載入辨識元件…（第一次使用需下載約 2MB，之後會快取）");
     const worker = await getOcrWorker();
@@ -1103,7 +1120,8 @@ async function recognizeFrame(frame) {
       rows = extractRemainingRows(second);
     }
 
-    captureRawEl.textContent = text;
+    const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
+    captureRawEl.textContent = `[辨識畫面 ${sizeLabel}，耗時 ${secs} 秒]\n` + text;
     captureRawDetails.hidden = false;
 
     if (rows.length === 0) {
