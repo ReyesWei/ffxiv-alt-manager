@@ -1103,6 +1103,12 @@ dialog {
 
 .capture-results-actions button {
   white-space: nowrap;
+  padding: 0 28px;
+  letter-spacing: 0.08em;
+}
+
+.capture-results-actions .btn-primary {
+  flex: 1 1 auto;
 }
 
 .capture-raw {
