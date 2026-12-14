@@ -915,11 +915,23 @@ async function ensureCaptureStream() {
     return false;
   }
   try {
-    captureStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    // CaptureController (Chrome/Edge) lets us keep focus on this page instead of
+    // jumping to the shared window (e.g. the game).
+    const controller = typeof CaptureController === "function" ? new CaptureController() : null;
+    const opts = { video: true, audio: false };
+    if (controller) opts.controller = controller;
+    captureStream = await navigator.mediaDevices.getDisplayMedia(opts);
+    try {
+      // must run right after the picker resolves, before anything else awaits
+      controller?.setFocusBehavior("focus-capturing-application");
+    } catch (e) {
+      /* not supported for this surface; ignore */
+    }
   } catch (err) {
     captureStream = null;
     return false; // user dismissed the picker
   }
+  window.focus();
   captureStream.getVideoTracks()[0].addEventListener("ended", stopCaptureStream);
   captureVideo.srcObject = captureStream;
   await captureVideo.play();
