@@ -1082,9 +1082,10 @@ async function recognizeFromScreen() {
     // short pause so the freshly shared window has painted a real frame
     await new Promise((resolve) => setTimeout(resolve, 250));
     const frame = grabFrameCanvas();
+    // one frame is all we need: stop sharing right away so nothing keeps recording the game
+    stopCaptureStream();
     if (!frame) {
       setCaptureStatus("抓不到畫面，請重新分享螢幕後再試一次");
-      stopCaptureStream();
       return;
     }
 
