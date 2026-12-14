@@ -884,6 +884,8 @@ const captureRawDetails = document.getElementById("capture-raw-details");
 const captureRawEl = document.getElementById("capture-raw");
 
 let captureStream = null;
+// Keep the frames we OCR in plain CPU memory: no GPU canvas, no GPU read-back when the pixels are read.
+const SOFTWARE_CANVAS = { willReadFrequently: true };
 let captureFrameTime = 0; // when the frame that was read was grabbed
 let ocrWorker = null;
 let tesseractLoading = null;
@@ -993,7 +995,7 @@ function grabFrameCanvas() {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  canvas.getContext("2d").drawImage(captureVideo, 0, 0, w, h);
+  canvas.getContext("2d", SOFTWARE_CANVAS).drawImage(captureVideo, 0, 0, w, h);
   captureFrameTime = Date.now();
   return canvas;
 }
@@ -1002,7 +1004,7 @@ function invertedCopy(src) {
   const c = document.createElement("canvas");
   c.width = src.width;
   c.height = src.height;
-  const ctx = c.getContext("2d");
+  const ctx = c.getContext("2d", SOFTWARE_CANVAS);
   ctx.drawImage(src, 0, 0);
   const img = ctx.getImageData(0, 0, c.width, c.height);
   const d = img.data;
@@ -1086,7 +1088,7 @@ function clearCaptureResults() {
 }
 
 // OCR one frame (canvas) and show the rows. Always frees the OCR engine and the canvas afterwards.
-const OCR_MAX_WIDTH = 2560; // bigger frames (4K) are scaled down: much less CPU/RAM, text is still large enough
+const OCR_MAX_WIDTH = 1920; // bigger frames (4K) are scaled down: much less CPU/RAM, text is still large enough
 
 function shrinkFrameIfHuge(frame) {
   if (frame.width <= OCR_MAX_WIDTH) return frame;
@@ -1094,7 +1096,7 @@ function shrinkFrameIfHuge(frame) {
   const small = document.createElement("canvas");
   small.width = OCR_MAX_WIDTH;
   small.height = Math.round(frame.height * scale);
-  small.getContext("2d").drawImage(frame, 0, 0, small.width, small.height);
+  small.getContext("2d", SOFTWARE_CANVAS).drawImage(frame, 0, 0, small.width, small.height);
   frame.width = 0;
   frame.height = 0;
   return small;
@@ -1184,7 +1186,7 @@ async function recognizeFromImageBlob(blob) {
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
-  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  canvas.getContext("2d", SOFTWARE_CANVAS).drawImage(bitmap, 0, 0);
   bitmap.close();
   captureFrameTime = Date.now();
   await recognizeFrame(canvas);
