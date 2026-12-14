@@ -866,6 +866,197 @@ pinnedListEl.addEventListener("click", handleSubmarineListClick);
 
 renderCategoryPills();
 
+/* ---------- Screen capture: grab a frame of the game window, crop a region ---------- */
+const openCaptureBtn = document.getElementById("open-capture");
+const captureOverlay = document.getElementById("capture-overlay");
+const captureCanvas = document.getElementById("capture-canvas");
+const captureWrap = document.getElementById("capture-wrap");
+const captureSelectionEl = document.getElementById("capture-selection");
+const captureConfirmBtn = document.getElementById("capture-confirm");
+const captureRetakeBtn = document.getElementById("capture-retake");
+const captureCancelBtn = document.getElementById("capture-cancel");
+const captureResultDialog = document.getElementById("capture-result-dialog");
+const captureResultCanvas = document.getElementById("capture-result-canvas");
+const captureResultInfo = document.getElementById("capture-result-info");
+
+let captureStream = null;
+let captureSelection = null; // {x, y, w, h} in canvas (native) pixels
+let lastCaptureCanvas = null; // cropped result, kept for the later OCR step
+const captureVideo = document.createElement("video");
+captureVideo.muted = true;
+captureVideo.playsInline = true;
+
+function updateCaptureButton() {
+  openCaptureBtn.textContent = captureStream ? "📷 截圖（分享中）" : "📷 截圖";
+}
+
+function stopCaptureStream() {
+  if (captureStream) captureStream.getTracks().forEach((t) => t.stop());
+  captureStream = null;
+  captureVideo.srcObject = null;
+  updateCaptureButton();
+}
+
+async function ensureCaptureStream() {
+  if (captureStream && captureStream.active) return true;
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    alert("這個瀏覽器不支援螢幕擷取，請改用電腦版 Chrome 或 Edge");
+    return false;
+  }
+  try {
+    captureStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+  } catch (err) {
+    captureStream = null;
+    return false; // user dismissed the picker
+  }
+  captureStream.getVideoTracks()[0].addEventListener("ended", stopCaptureStream);
+  captureVideo.srcObject = captureStream;
+  await captureVideo.play();
+  if (!captureVideo.videoWidth) {
+    await new Promise((resolve) => captureVideo.addEventListener("loadedmetadata", resolve, { once: true }));
+  }
+  updateCaptureButton();
+  return true;
+}
+
+function closeCaptureOverlay() {
+  captureOverlay.hidden = true;
+  captureSelection = null;
+  captureSelectionEl.hidden = true;
+  captureConfirmBtn.disabled = true;
+}
+
+// Draw the current frame of the shared window onto the overlay canvas, scaled to fit.
+async function grabFrameIntoOverlay() {
+  // Give the video a moment so the frame is fresh.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const w = captureVideo.videoWidth;
+  const h = captureVideo.videoHeight;
+  if (!w || !h) return false;
+  captureCanvas.width = w;
+  captureCanvas.height = h;
+  captureCanvas.getContext("2d").drawImage(captureVideo, 0, 0, w, h);
+  captureOverlay.hidden = false;
+  const stage = captureOverlay.querySelector(".capture-stage");
+  const scale = Math.min((stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h, 1);
+  captureCanvas.style.width = `${Math.floor(w * scale)}px`;
+  captureCanvas.style.height = `${Math.floor(h * scale)}px`;
+  captureSelection = null;
+  captureSelectionEl.hidden = true;
+  captureConfirmBtn.disabled = true;
+  return true;
+}
+
+async function startCapture() {
+  if (!(await ensureCaptureStream())) return;
+  const ok = await grabFrameIntoOverlay();
+  if (!ok) {
+    alert("抓不到畫面，請重新分享螢幕後再試一次");
+    stopCaptureStream();
+  }
+}
+
+openCaptureBtn.addEventListener("click", startCapture);
+captureRetakeBtn.addEventListener("click", grabFrameIntoOverlay);
+captureCancelBtn.addEventListener("click", closeCaptureOverlay);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !captureOverlay.hidden) closeCaptureOverlay();
+});
+
+// Drag to select a region on the frozen frame.
+let captureDragStart = null;
+
+function capturePointToCanvas(e) {
+  const rect = captureCanvas.getBoundingClientRect();
+  const x = Math.min(Math.max(e.clientX - rect.left, 0), rect.width);
+  const y = Math.min(Math.max(e.clientY - rect.top, 0), rect.height);
+  return { x, y, scaleX: captureCanvas.width / rect.width, scaleY: captureCanvas.height / rect.height };
+}
+
+captureWrap.addEventListener("pointerdown", (e) => {
+  captureWrap.setPointerCapture(e.pointerId);
+  const p = capturePointToCanvas(e);
+  captureDragStart = p;
+  captureSelection = null;
+  captureConfirmBtn.disabled = true;
+  captureSelectionEl.hidden = false;
+  Object.assign(captureSelectionEl.style, { left: `${p.x}px`, top: `${p.y}px`, width: "0px", height: "0px" });
+});
+
+captureWrap.addEventListener("pointermove", (e) => {
+  if (!captureDragStart) return;
+  const p = capturePointToCanvas(e);
+  const left = Math.min(captureDragStart.x, p.x);
+  const top = Math.min(captureDragStart.y, p.y);
+  Object.assign(captureSelectionEl.style, {
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${Math.abs(p.x - captureDragStart.x)}px`,
+    height: `${Math.abs(p.y - captureDragStart.y)}px`,
+  });
+});
+
+captureWrap.addEventListener("pointerup", (e) => {
+  if (!captureDragStart) return;
+  const start = captureDragStart;
+  captureDragStart = null;
+  const p = capturePointToCanvas(e);
+  const w = Math.abs(p.x - start.x) * start.scaleX;
+  const h = Math.abs(p.y - start.y) * start.scaleY;
+  if (w < 8 || h < 8) {
+    captureSelectionEl.hidden = true;
+    return;
+  }
+  captureSelection = {
+    x: Math.min(start.x, p.x) * start.scaleX,
+    y: Math.min(start.y, p.y) * start.scaleY,
+    w,
+    h,
+  };
+  captureConfirmBtn.disabled = false;
+});
+
+captureConfirmBtn.addEventListener("click", () => {
+  if (!captureSelection) return;
+  const { x, y, w, h } = captureSelection;
+  const out = document.createElement("canvas");
+  out.width = Math.round(w);
+  out.height = Math.round(h);
+  out.getContext("2d").drawImage(captureCanvas, x, y, w, h, 0, 0, out.width, out.height);
+  lastCaptureCanvas = out;
+
+  captureResultCanvas.width = out.width;
+  captureResultCanvas.height = out.height;
+  captureResultCanvas.getContext("2d").drawImage(out, 0, 0);
+  captureResultInfo.textContent = `已截取 ${out.width} × ${out.height} 像素`;
+  closeCaptureOverlay();
+  captureResultDialog.showModal();
+});
+
+document.getElementById("close-capture-result").addEventListener("click", () => captureResultDialog.close());
+
+document.getElementById("capture-again").addEventListener("click", () => {
+  captureResultDialog.close();
+  startCapture();
+});
+
+document.getElementById("capture-stop").addEventListener("click", () => {
+  stopCaptureStream();
+  captureResultDialog.close();
+});
+
+document.getElementById("capture-copy").addEventListener("click", () => {
+  if (!lastCaptureCanvas) return;
+  lastCaptureCanvas.toBlob(async (blob) => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      captureResultInfo.textContent = "✓ 已複製到剪貼簿";
+    } catch (err) {
+      captureResultInfo.textContent = "複製失敗，這個瀏覽器可能不允許";
+    }
+  }, "image/png");
+});
+
 /* ---------- ntfy push notifications ---------- */
 
 const NTFY_TOPIC_KEY = "ffxiv-ntfy-topic";

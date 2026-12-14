@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FFXIV 多帳號管理小工具</title>
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=57">
 </head>
 <body>
 <div id="auth-gate" class="auth-gate">
@@ -154,7 +154,10 @@
   <main class="content">
     <div class="submarine-toolbar">
       <div id="category-pills" class="category-pills"></div>
-      <button type="button" id="open-add-submarine" class="btn-primary btn-add" disabled>＋ 手動新增</button>
+      <div class="submarine-toolbar-actions">
+        <button type="button" id="open-add-submarine" class="btn-primary btn-add" disabled>＋ 手動新增</button>
+        <button type="button" id="open-capture" class="btn-primary btn-add btn-capture">📷 截圖</button>
+      </div>
     </div>
 
     <div class="clear-arrived-row">
@@ -507,6 +510,39 @@
   </div>
 </dialog>
 
-<script src="script.js?v=56"></script>
+<div id="capture-overlay" class="capture-overlay" hidden>
+  <div class="capture-bar">
+    <span id="capture-hint">拖曳框選要截取的範圍（Esc 取消）</span>
+    <span class="capture-bar-actions">
+      <button type="button" id="capture-confirm" class="btn-primary" disabled>✓ 確認</button>
+      <button type="button" id="capture-retake" class="btn-icon">↺ 重新截取畫面</button>
+      <button type="button" id="capture-cancel" class="btn-icon">✕ 取消</button>
+    </span>
+  </div>
+  <div class="capture-stage">
+    <div id="capture-wrap" class="capture-wrap">
+      <canvas id="capture-canvas"></canvas>
+      <div id="capture-selection" class="capture-selection" hidden></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="capture-result-dialog">
+  <div class="form-card">
+    <div class="dialog-header">
+      <h2>截圖結果</h2>
+      <button type="button" id="close-capture-result" class="btn-icon" aria-label="關閉">✕</button>
+    </div>
+    <div class="capture-result-box"><canvas id="capture-result-canvas"></canvas></div>
+    <p id="capture-result-info" class="field-hint"></p>
+    <div class="capture-result-actions">
+      <button type="button" id="capture-copy" class="btn-icon">複製圖片</button>
+      <button type="button" id="capture-again" class="btn-primary">再截一張</button>
+      <button type="button" id="capture-stop" class="btn-icon danger">停止分享螢幕</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="script.js?v=57"></script>
 </body>
 </html>
