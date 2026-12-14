@@ -904,8 +904,19 @@ function updateCaptureButtons() {
 function stopCaptureStream() {
   if (captureStream) captureStream.getTracks().forEach((t) => t.stop());
   captureStream = null;
+  captureVideo.pause();
   captureVideo.srcObject = null;
+  captureVideo.removeAttribute("src");
+  captureVideo.load(); // drop the decoder / last frame
   updateCaptureButtons();
+}
+
+// Shut the OCR engine down completely (worker thread + wasm memory).
+// The language data stays in the browser cache, so the next run only needs a short reload.
+function releaseOcrWorker() {
+  const worker = ocrWorker;
+  ocrWorker = null;
+  if (worker) worker.terminate().catch(() => {});
 }
 
 async function ensureCaptureStream() {
@@ -1077,11 +1088,12 @@ function clearCaptureResults() {
 async function recognizeFromScreen() {
   clearCaptureResults();
   captureRecognizeBtn.disabled = true;
+  let frame = null;
   try {
     if (!(await ensureCaptureStream())) return;
     // short pause so the freshly shared window has painted a real frame
     await new Promise((resolve) => setTimeout(resolve, 250));
-    const frame = grabFrameCanvas();
+    frame = grabFrameCanvas();
     // one frame is all we need: stop sharing right away so nothing keeps recording the game
     stopCaptureStream();
     if (!frame) {
@@ -1121,6 +1133,13 @@ async function recognizeFromScreen() {
     console.error(err);
     setCaptureStatus("辨識失敗：可能是辨識元件下載不到，請確認網路後再試一次。");
   } finally {
+    // nothing stays alive between runs: sharing is already stopped, now free the OCR engine and the frame
+    stopCaptureStream();
+    releaseOcrWorker();
+    if (frame) {
+      frame.width = 0;
+      frame.height = 0;
+    }
     captureRecognizeBtn.disabled = false;
   }
 }
