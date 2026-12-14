@@ -918,7 +918,8 @@ async function ensureCaptureStream() {
     // CaptureController (Chrome/Edge) lets us keep focus on this page instead of
     // jumping to the shared window (e.g. the game).
     const controller = typeof CaptureController === "function" ? new CaptureController() : null;
-    const opts = { video: true, audio: false };
+    // we only need one frame per click, so keep the capture very light on the game
+    const opts = { video: { frameRate: { ideal: 2, max: 5 } }, audio: false };
     if (controller) opts.controller = controller;
     captureStream = await navigator.mediaDevices.getDisplayMedia(opts);
     try {
