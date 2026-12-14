@@ -996,7 +996,7 @@ function normalizeOcrLine(line) {
   return line
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/\s+/g, "")
-    .replace(/曰/g, "日")
+    .replace(/[曰日夭]/g, "天") // game shows 天; also catch common misreads (and 日)
     .replace(/[时畤]/g, "時")
     .replace(/钟/g, "鐘")
     .replace(/余/g, "餘")
@@ -1004,9 +1004,9 @@ function normalizeOcrLine(line) {
     .replace(/(?<=\d)[lI|]|[lI|](?=\d)/g, "1");
 }
 
-// Returns { minutes, units } for text such as "1日2小時30分", or null.
+// Returns { minutes, units } for text such as "1天2小時30分鐘", or null.
 function parseRemainingTime(text) {
-  const day = text.match(/(\d+)日/);
+  const day = text.match(/(\d+)天/);
   const hour = text.match(/(\d+)(?:小時|時|h)/i);
   const minute = text.match(/(\d+)(?:分鐘|分|m)/i);
   const units = [day, hour, minute].filter(Boolean).length;
@@ -1044,9 +1044,9 @@ function renderCaptureRows(rows) {
     div.className = "capture-row";
     div.innerHTML = `
       <span class="capture-row-name">第 ${i + 1} 艘</span>
-      <input type="number" min="0" inputmode="numeric" data-unit="day" value="${row.day}"> 日
-      <input type="number" min="0" inputmode="numeric" data-unit="hour" value="${row.hour}"> 時
-      <input type="number" min="0" inputmode="numeric" data-unit="minute" value="${row.minute}"> 分
+      <input type="number" min="0" inputmode="numeric" data-unit="day" value="${row.day}"> 天
+      <input type="number" min="0" inputmode="numeric" data-unit="hour" value="${row.hour}"> 小時
+      <input type="number" min="0" inputmode="numeric" data-unit="minute" value="${row.minute}"> 分鐘
       <span class="capture-row-src">原文：${escapeHtml(row.src)}</span>`;
     captureRowsEl.appendChild(div);
   });
